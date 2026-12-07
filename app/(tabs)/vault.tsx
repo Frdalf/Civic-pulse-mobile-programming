@@ -1,26 +1,21 @@
 import { useCallback } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  StyleSheet,
-  Text,
-  View,
-  type ListRenderItem,
-} from 'react-native';
+import { Alert, FlatList, StyleSheet, View, type ListRenderItem } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { ErrorText } from '@/components/ui/ErrorText';
 import { ScreenPlaceholder } from '@/components/ui/ScreenPlaceholder';
+import { StateView } from '@/components/ui/StateView';
 import { VaultListItem } from '@/components/ui/VaultListItem';
-import { colors } from '@/constants/colors';
+import { VaultListItemSkeleton } from '@/components/ui/VaultListItemSkeleton';
 import { useVault } from '@/hooks/useVault';
 import type { VaultDocument } from '@/types';
 
 const keyExtractor = (d: VaultDocument) => d.id;
+const SKELETON_ROWS = [0, 1, 2, 3];
 
 export default function VaultScreen() {
-  const { documents, isLoading, isAdding, error, add, remove, preview } = useVault();
+  const { documents, isLoading, isAdding, error, loadError, add, remove, preview, reload } =
+    useVault();
 
   const confirmRemove = useCallback(
     (doc: VaultDocument) => {
@@ -37,6 +32,8 @@ export default function VaultScreen() {
     [preview, confirmRemove],
   );
 
+  const showAddButton = !loadError && (isLoading || documents.length > 0);
+
   return (
     <ScreenPlaceholder
       title="Document Vault"
@@ -44,17 +41,39 @@ export default function VaultScreen() {
     >
       <View style={styles.actions}>
         <ErrorText message={error} />
-        <Button label="Tambah Dokumen" onPress={add} loading={isAdding} />
+        {showAddButton ? (
+          <Button label="Tambah Dokumen" onPress={add} loading={isAdding} disabled={isLoading} />
+        ) : null}
       </View>
       {isLoading ? (
-        // TODO(Orang 1, Minggu 4): ganti dengan skeleton loader.
-        <ActivityIndicator style={styles.loading} color={colors.primary} />
+        <View accessibilityLabel="Memuat dokumen" accessibilityState={{ busy: true }}>
+          {SKELETON_ROWS.map((i) => (
+            <VaultListItemSkeleton key={i} />
+          ))}
+        </View>
+      ) : loadError ? (
+        <StateView
+          tone="error"
+          icon="⚠️"
+          title="Gagal memuat dokumen"
+          message={loadError}
+          actionLabel="Coba lagi"
+          onAction={() => void reload()}
+        />
       ) : (
         <FlatList
           data={documents}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
-          ListEmptyComponent={<Text style={styles.empty}>Belum ada dokumen.</Text>}
+          ListEmptyComponent={
+            <StateView
+              icon="🗂️"
+              title="Vault masih kosong"
+              message="Simpan dokumen penting (KTP, surat, bukti) secara privat di perangkat ini."
+              actionLabel={isAdding ? 'Memproses…' : 'Tambah dokumen pertama'}
+              onAction={add}
+            />
+          }
         />
       )}
     </ScreenPlaceholder>
@@ -63,6 +82,4 @@ export default function VaultScreen() {
 
 const styles = StyleSheet.create({
   actions: { paddingHorizontal: 16, paddingBottom: 12 },
-  loading: { marginTop: 24 },
-  empty: { marginTop: 24, textAlign: 'center', color: colors.textMuted },
 });

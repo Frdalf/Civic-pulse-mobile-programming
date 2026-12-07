@@ -1,9 +1,12 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
 
 import { ReportMarker } from '@/components/map/ReportMarker';
+import { ReportDetailSkeleton } from '@/components/ui/ReportDetailSkeleton';
+import { StateView } from '@/components/ui/StateView';
 import { CATEGORY_META, STATUS_LABEL } from '@/constants/categories';
 import { colors } from '@/constants/colors';
 import { useReportStore } from '@/store';
@@ -15,13 +18,41 @@ const MINI_MAP_DELTA = { latitudeDelta: 0.005, longitudeDelta: 0.005 };
 
 export default function ReportDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const report = useReportStore((s) => s.reports.find((r) => r.id === id));
+  const { report, isLoading, error, loadReports } = useReportStore(
+    useShallow((s) => ({
+      report: s.reports.find((r) => r.id === id),
+      isLoading: s.isLoading,
+      error: s.error,
+      loadReports: s.loadReports,
+    })),
+  );
   const insets = useSafeAreaInsets();
 
   if (!report) {
+    if (isLoading) return <ReportDetailSkeleton />;
+    if (error) {
+      return (
+        <View style={styles.center}>
+          <StateView
+            tone="error"
+            icon="⚠️"
+            title="Gagal memuat laporan"
+            message={error}
+            actionLabel="Coba lagi"
+            onAction={() => void loadReports()}
+          />
+        </View>
+      );
+    }
     return (
       <View style={styles.center}>
-        <Text style={styles.muted}>Laporan tidak ditemukan atau sudah dihapus.</Text>
+        <StateView
+          icon="🗂️"
+          title="Laporan tidak ditemukan"
+          message="Laporan mungkin sudah dihapus."
+          actionLabel="Kembali ke daftar"
+          onAction={() => (router.canGoBack() ? router.back() : router.replace('/reports'))}
+        />
       </View>
     );
   }
@@ -93,7 +124,7 @@ export default function ReportDetailScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  center: { flex: 1, justifyContent: 'center', backgroundColor: colors.background },
   photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12, backgroundColor: colors.border },
   noPhoto: { alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
