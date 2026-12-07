@@ -8,9 +8,11 @@ import { FormScreen } from '@/components/ui/FormScreen';
 import { TextField } from '@/components/ui/TextField';
 import { colors } from '@/constants/colors';
 import { isSupabaseConfigured } from '@/services/supabase';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { useAuthStore } from '@/store';
 
 export default function LoginScreen() {
+  const { isLandscape } = useResponsiveLayout();
   const login = useAuthStore((s) => s.login);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,7 +38,7 @@ export default function LoginScreen() {
 
   return (
     <FormScreen>
-      <Text style={styles.title} accessibilityRole="header">
+      <Text style={[styles.title, isLandscape && styles.titleCompact]} accessibilityRole="header">
         Civic Pulse
       </Text>
       <Text style={styles.subtitle}>Masuk untuk melaporkan masalah di kotamu.</Text>
@@ -66,6 +68,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  titleCompact: { marginTop: 8 },
   title: { marginTop: 48, fontSize: 32, fontWeight: '800', color: colors.primary },
   subtitle: { marginTop: 4, marginBottom: 24, color: colors.textMuted },
   link: {

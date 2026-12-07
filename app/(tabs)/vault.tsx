@@ -37,6 +37,7 @@ export default function VaultScreen() {
   return (
     <ScreenPlaceholder
       title="Document Vault"
+      constrainWidth
       description="Dokumen disimpan privat di penyimpanan aplikasi."
     >
       <View style={styles.actions}>

@@ -25,7 +25,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScreenPlaceholder title="Profil" description={email}>
+    <ScreenPlaceholder title="Profil" description={email} constrainWidth>
       <View style={styles.body}>
         <ErrorText message={error} />
         <Button label="Keluar" variant="danger" onPress={onLogout} loading={loading} />
