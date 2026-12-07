@@ -6,6 +6,8 @@ import { CATEGORY_META, STATUS_LABEL } from '@/constants/categories';
 import { colors } from '@/constants/colors';
 import type { Report } from '@/types';
 
+import { CATEGORY_DOT } from './categoryStyles';
+
 interface Props {
   report: Report;
   onPress(id: string): void;
@@ -34,7 +36,7 @@ function ReportListItemBase({ report, onPress, index = ANIMATED_ITEMS, style }: 
         }. ${report.description}`}
         accessibilityHint="Buka detail laporan"
       >
-        <View style={[styles.dot, { backgroundColor: meta.color }]} />
+        <View style={[styles.dot, CATEGORY_DOT[report.category]]} />
         <View style={styles.body}>
           <Text style={styles.category}>{meta.label}</Text>
           <Text style={styles.description} numberOfLines={2}>

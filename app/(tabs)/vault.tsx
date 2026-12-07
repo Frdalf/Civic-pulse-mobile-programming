@@ -1,5 +1,5 @@
-import { useCallback } from 'react';
-import { Alert, FlatList, StyleSheet, View, type ListRenderItem } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { Alert, FlatList, Platform, StyleSheet, View, type ListRenderItem } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { ErrorText } from '@/components/ui/ErrorText';
@@ -30,6 +30,20 @@ export default function VaultScreen() {
   const renderItem = useCallback<ListRenderItem<VaultDocument>>(
     ({ item }) => <VaultListItem doc={item} onPreview={preview} onRemove={confirmRemove} />,
     [preview, confirmRemove],
+  );
+
+  // Di-memo agar FlatList tidak menerima elemen baru di setiap render.
+  const emptyComponent = useMemo(
+    () => (
+      <StateView
+        icon="🗂️"
+        title="Vault masih kosong"
+        message="Simpan dokumen penting (KTP, surat, bukti) secara privat di perangkat ini."
+        actionLabel={isAdding ? 'Memproses…' : 'Tambah dokumen pertama'}
+        onAction={add}
+      />
+    ),
+    [isAdding, add],
   );
 
   const showAddButton = !loadError && (isLoading || documents.length > 0);
@@ -66,15 +80,12 @@ export default function VaultScreen() {
           data={documents}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
-          ListEmptyComponent={
-            <StateView
-              icon="🗂️"
-              title="Vault masih kosong"
-              message="Simpan dokumen penting (KTP, surat, bukti) secara privat di perangkat ini."
-              actionLabel={isAdding ? 'Memproses…' : 'Tambah dokumen pertama'}
-              onAction={add}
-            />
-          }
+          ListEmptyComponent={emptyComponent}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
+          // Tanpa getItemLayout: tinggi item ikut skala font aksesibilitas.
         />
       )}
     </ScreenPlaceholder>
