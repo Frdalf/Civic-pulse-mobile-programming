@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { ErrorText } from '@/components/ui/ErrorText';
@@ -14,6 +14,9 @@ import { useAuthStore } from '@/store';
 export default function LoginScreen() {
   const { isLandscape } = useResponsiveLayout();
   const login = useAuthStore((s) => s.login);
+  const hydrate = useAuthStore((s) => s.hydrate);
+  const hydrateError = useAuthStore((s) => s.hydrateError);
+  const [retrying, setRetrying] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(
@@ -36,12 +39,32 @@ export default function LoginScreen() {
     }
   };
 
+  // Sesi lama gagal dipulihkan karena offline: token masih tersimpan, cukup coba lagi.
+  const retryRestore = async () => {
+    setRetrying(true);
+    await hydrate(); // tidak pernah reject; hasilnya di user / hydrateError
+    setRetrying(false);
+  };
+
   return (
     <FormScreen>
       <Text style={[styles.title, isLandscape && styles.titleCompact]} accessibilityRole="header">
         Civic Pulse
       </Text>
       <Text style={styles.subtitle}>Masuk untuk melaporkan masalah di kotamu.</Text>
+      {hydrateError ? (
+        <View style={styles.notice} accessibilityRole="alert">
+          <Text style={styles.noticeText}>
+            Sesi sebelumnya belum bisa dipulihkan. {hydrateError}
+          </Text>
+          <Button
+            label="Coba pulihkan sesi"
+            variant="secondary"
+            onPress={retryRestore}
+            loading={retrying}
+          />
+        </View>
+      ) : null}
       <TextField
         label="Email"
         value={email}
@@ -68,6 +91,16 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  notice: {
+    marginBottom: 16,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    gap: 8,
+  },
+  noticeText: { color: colors.warningText },
   titleCompact: { marginTop: 8 },
   title: { marginTop: 48, fontSize: 32, fontWeight: '800', color: colors.primary },
   subtitle: { marginTop: 4, marginBottom: 24, color: colors.textMuted },

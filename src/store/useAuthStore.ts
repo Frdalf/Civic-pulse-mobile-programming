@@ -11,6 +11,8 @@ interface AuthUser {
 interface AuthState {
   user: { id: string; email: string } | null;
   isHydrated: boolean;
+  /** Tambahan Orang 1: alasan sesi gagal dipulihkan (mis. offline). Token tetap tersimpan. */
+  hydrateError: string | null;
   login(email: string, pw: string): Promise<void>;
   logout(): Promise<void>;
   /** Baca token dari secure-store. */
@@ -25,10 +27,11 @@ interface AuthState {
 export const useAuthStore = create<AuthState>()((set) => ({
   user: null,
   isHydrated: false,
+  hydrateError: null,
 
   login: async (email, pw) => {
     const user: AuthUser = await auth.signIn(email.trim(), pw);
-    set({ user });
+    set({ user, hydrateError: null });
   },
 
   register: async (email, pw, nik) => {
@@ -50,9 +53,13 @@ export const useAuthStore = create<AuthState>()((set) => ({
     // dan app tidak macet di splash.
     try {
       const user = isSupabaseConfigured ? await auth.restoreSession() : null;
-      set({ user, isHydrated: true });
-    } catch {
-      set({ user: null, isHydrated: true });
+      set({ user, isHydrated: true, hydrateError: null });
+    } catch (e) {
+      set({
+        user: null,
+        isHydrated: true,
+        hydrateError: e instanceof Error ? e.message : 'Gagal memulihkan sesi.',
+      });
     }
   },
 }));
