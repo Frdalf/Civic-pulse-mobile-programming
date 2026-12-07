@@ -1,19 +1,22 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View, type ListRenderItem } from 'react-native';
 
 import { Chip } from '@/components/ui/Chip';
 import { ErrorText } from '@/components/ui/ErrorText';
+import { ReportListItemSkeleton } from '@/components/ui/ReportListItemSkeleton';
 import { ReportListItem } from '@/components/ui/ReportListItem';
 import { ScreenPlaceholder } from '@/components/ui/ScreenPlaceholder';
 import { SearchBar } from '@/components/ui/SearchBar';
+import { StateView } from '@/components/ui/StateView';
 import { CATEGORY_META, REPORT_CATEGORIES, STATUS_LABEL } from '@/constants/categories';
-import { colors } from '@/constants/colors';
 import { useReportFilter } from '@/hooks/useReportFilter';
 import { useReportListControls } from '@/hooks/useReportListControls';
 import type { Report, ReportStatus } from '@/types';
 
 const keyExtractor = (r: Report) => r.id;
+const SKELETON_ROWS = [0, 1, 2, 3, 4, 5];
+const goToCreate = () => router.push('/create');
 const STATUS_OPTIONS: (ReportStatus | 'semua')[] = [
   'semua',
   'baru',
@@ -60,25 +63,53 @@ export default function ReportsScreen() {
             />
           ))}
         </ScrollView>
-        <ErrorText message={c.error} />
+        {/* Error saat data cache masih ada: tampilkan pesan, data lama tetap terlihat. */}
+        {c.error && c.totalCount > 0 ? <ErrorText message={c.error} /> : null}
       </View>
-      <FlatList
-        data={results}
-        keyExtractor={keyExtractor}
-        renderItem={renderItem}
-        refreshing={c.isLoading}
-        onRefresh={c.refresh}
-        keyboardDismissMode="on-drag"
-        ListEmptyComponent={
-          c.isLoading ? undefined : (
-            <Text style={styles.empty}>
-              {c.hasActiveFilter
-                ? 'Tidak ada laporan yang cocok dengan filter.'
-                : 'Belum ada laporan.'}
-            </Text>
-          )
-        }
-      />
+      {c.isLoading && c.totalCount === 0 ? (
+        <View accessibilityLabel="Memuat laporan" accessibilityState={{ busy: true }}>
+          {SKELETON_ROWS.map((i) => (
+            <ReportListItemSkeleton key={i} />
+          ))}
+        </View>
+      ) : c.error && c.totalCount === 0 ? (
+        <StateView
+          tone="error"
+          icon="⚠️"
+          title="Gagal memuat laporan"
+          message={c.error}
+          actionLabel="Coba lagi"
+          onAction={c.refresh}
+        />
+      ) : (
+        <FlatList
+          data={results}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          refreshing={c.isLoading}
+          onRefresh={c.refresh}
+          keyboardDismissMode="on-drag"
+          ListEmptyComponent={
+            c.totalCount === 0 ? (
+              <StateView
+                icon="📭"
+                title="Belum ada laporan"
+                message="Jadilah yang pertama melaporkan masalah di sekitarmu."
+                actionLabel="Buat laporan pertama"
+                onAction={goToCreate}
+              />
+            ) : (
+              <StateView
+                icon="🔍"
+                title="Tidak ada yang cocok"
+                message="Coba kata kunci lain atau ubah filter."
+                actionLabel="Reset filter"
+                onAction={c.resetAll}
+              />
+            )
+          }
+        />
+      )}
     </ScreenPlaceholder>
   );
 }
@@ -86,5 +117,4 @@ export default function ReportsScreen() {
 const styles = StyleSheet.create({
   controls: { paddingHorizontal: 16 },
   row: { flexGrow: 0, marginBottom: 4 },
-  empty: { marginTop: 32, textAlign: 'center', color: colors.textMuted },
 });

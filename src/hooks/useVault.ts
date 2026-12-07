@@ -1,6 +1,6 @@
 // Milik Orang 1 — logika layar Vault (screen app/(tabs)/vault.tsx tetap tipis).
 import { File } from 'expo-file-system';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { fileVault } from '@/services/fileVault';
 import { useVaultStore } from '@/store';
@@ -18,20 +18,39 @@ export function useVault() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
+  /** Error aksi (tambah/hapus/pratinjau) — data tetap tampil. */
   const [error, setError] = useState<string | null>(null);
+  /** Error saat memuat daftar — layar menampilkan error state + "Coba lagi". */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Mencegah setState setelah unmount (tidak ada subscription yang perlu dilepas).
+  const mountedRef = useRef(true);
+
+  // Hanya mengubah state SETELAH await, sehingga aman dipanggil dari effect.
+  const load = useCallback(async () => {
+    try {
+      const docs = await fileVault.list();
+      if (mountedRef.current) setDocuments(docs);
+    } catch (e) {
+      if (mountedRef.current) setLoadError(toMessage(e, 'Gagal memuat dokumen.'));
+    } finally {
+      if (mountedRef.current) setIsLoading(false);
+    }
+  }, [setDocuments]);
 
   useEffect(() => {
-    // Flag `active` mencegah setState setelah unmount (tidak ada subscription lain).
-    let active = true;
-    fileVault
-      .list()
-      .then((docs) => active && setDocuments(docs))
-      .catch((e: unknown) => active && setError(toMessage(e, 'Gagal memuat dokumen.')))
-      .finally(() => active && setIsLoading(false));
+    mountedRef.current = true;
+    void load(); // isLoading sudah true dari state awal
     return () => {
-      active = false;
+      mountedRef.current = false;
     };
-  }, [setDocuments]);
+  }, [load]);
+
+  /** Muat ulang setelah error (tombol "Coba lagi"). */
+  const reload = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    await load();
+  }, [load]);
 
   const add = useCallback(async () => {
     setError(null);
@@ -74,5 +93,5 @@ export function useVault() {
     }
   }, []);
 
-  return { documents, isLoading, isAdding, error, add, remove, preview };
+  return { documents, isLoading, isAdding, error, loadError, add, remove, preview, reload };
 }
