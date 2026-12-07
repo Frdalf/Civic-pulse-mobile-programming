@@ -28,6 +28,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
@@ -35,6 +36,7 @@
     "jest": "^30.5.2",
     "jest-expo": "~58.0.15",
     "prettier": "^3.10.1",
+    "test-renderer": "^1.3.2",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -44,10 +46,14 @@
     "lint": "expo lint",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "test:coverage": "jest --coverage"
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "setupFilesAfterEnv": [
+      "<rootDir>/jest.setup.ts"
+    ]
   }
 }
