@@ -1,29 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 
 import { offlineQueue } from '@/services/offlineQueue';
 import { useNetworkStore } from '@/store';
 
 /**
- * Hook pemantauan status koneksi internet reaktif (Orang 2 — Minggu 3).
- * Mengintegrasikan NetInfo dengan useNetworkStore dan otomatis
+ * Hook pemantauan status koneksi internet reaktif (Orang 2 — Minggu 3 & 4).
+ * Mengintegrasikan NetInfo dengan `useNetworkStore` (single source of truth) dan otomatis
  * memicu sinkronisasi antrean offline (`flush`) ketika koneksi kembali online.
  *
  * Cleanup: menghapus listener NetInfo saat unmount (Zero Memory Leak).
  */
 export function useNetworkStatus(): boolean {
-  const storeOnline = useNetworkStore((s) => s.isOnline);
+  const isOnline = useNetworkStore((s) => s.isOnline);
   const setOnline = useNetworkStore((s) => s.setOnline);
-  const [isOnline, setIsOnlineLocal] = useState<boolean>(storeOnline);
-  const wasOfflineRef = useRef<boolean>(!storeOnline);
+  const wasOfflineRef = useRef<boolean>(!isOnline);
 
   useEffect(() => {
+    let active = true;
+
     const unsubscribe = NetInfo.addEventListener((state) => {
+      if (!active) return;
+
       const online = Boolean(
-        state.isConnected && (state.isInternetReachable === null || state.isInternetReachable)
+        state.isConnected && (state.isInternetReachable === null || state.isInternetReachable),
       );
 
-      setIsOnlineLocal(online);
       setOnline(online);
 
       // Jika sebelumnya offline dan sekarang online kembali, lakukan sinkronisasi antrean
@@ -37,6 +39,7 @@ export function useNetworkStatus(): boolean {
     });
 
     return () => {
+      active = false;
       unsubscribe();
     };
   }, [setOnline]);

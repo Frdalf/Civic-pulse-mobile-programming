@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Callout, Marker } from 'react-native-maps';
 
@@ -22,46 +22,47 @@ export interface ReportMarkerProps {
   onCalloutPress?: (report: Report) => void;
 }
 
+function getDistanceLabel(userLocation: Coordinate | null, target: Coordinate): string {
+  if (!userLocation) return 'Menunggu lokasi...';
+  return formatDistance(haversineKm(userLocation, target));
+}
+
 /**
- * Komponen Marker untuk laporan warga (Orang 2 — Milestone P9).
- * Dioptimalkan dengan React.memo dan tracksViewChanges dinamis
- * untuk menjaga performa rendering 60 FPS.
+ * Komponen Marker untuk laporan warga (Orang 2 — dioptimalkan di Minggu 4).
+ *
+ * Optimasi 60 FPS:
+ * - `tracksViewChanges={false}` langsung (tanpa timer per marker).
+ * - `React.memo` dengan comparator kustom berbasis label jarak terformat,
+ *   sehingga pergerakan GPS kecil yang tidak mengubah teks jarak tidak memicu re-render.
  */
 function ReportMarkerComponent({
   report,
   userLocation,
   onCalloutPress,
 }: ReportMarkerProps) {
-  // tracksViewChanges dimulai true agar marker ter-render sempurna,
-  // lalu di-freeze ke false untuk mencegah re-render berlebihan saat panning.
-  const [tracksViewChanges, setTracksViewChanges] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setTracksViewChanges(false);
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [report.category, report.status]);
-
   const meta = CATEGORY_META[report.category] ?? CATEGORY_META.lainnya;
   const icon = CATEGORY_ICONS[report.category] ?? '📍';
   const statusText = STATUS_LABEL[report.status] ?? report.status;
 
-  const distanceKm = useMemo(() => {
-    if (!userLocation) return null;
-    return haversineKm(userLocation, report.location);
-  }, [userLocation, report.location]);
+  const coordinate = useMemo(
+    () => ({
+      latitude: report.location.latitude,
+      longitude: report.location.longitude,
+    }),
+    [report.location.latitude, report.location.longitude],
+  );
 
-  const formattedDistance = formatDistance(distanceKm);
+  const distanceLabel = useMemo(
+    () => getDistanceLabel(userLocation, report.location),
+    [userLocation, report.location],
+  );
+
+  const handleCalloutPress = useCallback(() => {
+    onCalloutPress?.(report);
+  }, [onCalloutPress, report]);
 
   return (
-    <Marker
-      coordinate={{
-        latitude: report.location.latitude,
-        longitude: report.location.longitude,
-      }}
-      tracksViewChanges={tracksViewChanges}
-    >
+    <Marker coordinate={coordinate} tracksViewChanges={false}>
       {/* Visual Marker Pin Custom */}
       <View style={[styles.markerContainer, { borderColor: meta.color }]}>
         <View style={[styles.markerBadge, { backgroundColor: meta.color }]}>
@@ -71,11 +72,7 @@ function ReportMarkerComponent({
       </View>
 
       {/* Callout Informasi & Jarak */}
-      <Callout
-        tooltip={false}
-        onPress={() => onCalloutPress?.(report)}
-        style={styles.callout}
-      >
+      <Callout tooltip={false} onPress={handleCalloutPress} style={styles.callout}>
         <View style={styles.calloutContent}>
           <View style={styles.calloutHeader}>
             <View style={[styles.categoryTag, { backgroundColor: meta.color }]}>
@@ -92,10 +89,7 @@ function ReportMarkerComponent({
 
           <View style={styles.calloutFooter}>
             <Text style={styles.distanceText}>
-              📍 Jarak:{' '}
-              <Text style={styles.distanceValue}>
-                {userLocation ? formattedDistance : 'Menunggu lokasi...'}
-              </Text>
+              📍 Jarak: <Text style={styles.distanceValue}>{distanceLabel}</Text>
             </Text>
             <Text style={styles.detailHint}>Ketuk untuk detail →</Text>
           </View>
@@ -105,7 +99,24 @@ function ReportMarkerComponent({
   );
 }
 
-export const ReportMarker = memo(ReportMarkerComponent);
+function areReportMarkerPropsEqual(
+  prev: ReportMarkerProps,
+  next: ReportMarkerProps,
+): boolean {
+  return (
+    prev.report.id === next.report.id &&
+    prev.report.category === next.report.category &&
+    prev.report.status === next.report.status &&
+    prev.report.description === next.report.description &&
+    prev.report.location.latitude === next.report.location.latitude &&
+    prev.report.location.longitude === next.report.location.longitude &&
+    prev.onCalloutPress === next.onCalloutPress &&
+    getDistanceLabel(prev.userLocation, prev.report.location) ===
+      getDistanceLabel(next.userLocation, next.report.location)
+  );
+}
+
+export const ReportMarker = memo(ReportMarkerComponent, areReportMarkerPropsEqual);
 
 const styles = StyleSheet.create({
   markerContainer: {

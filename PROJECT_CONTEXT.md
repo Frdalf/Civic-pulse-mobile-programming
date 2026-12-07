@@ -325,9 +325,9 @@ Mapping snake_case DB ↔ camelCase type dilakukan di `src/services/supabase.ts`
 - [ ] Profiling dengan Perf Monitor/React DevTools Profiler, screenshot bukti.
 
 **Orang 2**
-- [ ] Optimasi peta: marker di-memo, `tracksViewChanges={false}`, clustering/batas jumlah marker.
-- [ ] Audit cleanup semua kode miliknya (lokasi, geofence, RxJS, realtime, NetInfo) → isi bagian Check 3.
-- [ ] Refactor kode via Antigravity IDE, simpan prompt di `docs/prompts/`.
+- [x] Optimasi peta: marker di-memo, `tracksViewChanges={false}`, clustering/batas jumlah marker.
+- [x] Audit cleanup semua kode miliknya (lokasi, geofence, RxJS, realtime, NetInfo) → isi bagian Check 3.
+- [x] Refactor kode via Antigravity IDE, simpan prompt di `docs/prompts/`.
 
 **Bersama**
 - [ ] Simpan bukti master prompting Antigravity (`docs/prompts/*.md`).

@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Circle } from 'react-native-maps';
 
 import type { DisasterZone } from '@/types';
@@ -23,19 +23,24 @@ export interface ZoneCircleProps {
 }
 
 /**
- * Komponen lingkaran visual zona rawan bencana di peta (Orang 2 — Minggu 3).
+ * Komponen lingkaran visual zona rawan bencana di peta (Orang 2 — Minggu 3 & 4).
  * Menyesuaikan warna fill & stroke berdasarkan tingkat risiko (tinggi, sedang, rendah).
- * Dioptimalkan dengan React.memo untuk mempertahankan performa 60 FPS.
+ * Dioptimalkan dengan React.memo + comparator & useMemo center agar tetap 60 FPS.
  */
 function ZoneCircleComponent({ zone }: ZoneCircleProps) {
   const color = RISK_COLORS[zone.riskLevel] ?? RISK_COLORS.sedang;
 
+  const center = useMemo(
+    () => ({
+      latitude: zone.center.latitude,
+      longitude: zone.center.longitude,
+    }),
+    [zone.center.latitude, zone.center.longitude],
+  );
+
   return (
     <Circle
-      center={{
-        latitude: zone.center.latitude,
-        longitude: zone.center.longitude,
-      }}
+      center={center}
       radius={zone.radiusMeters}
       strokeColor={color.stroke}
       fillColor={color.fill}
@@ -44,4 +49,14 @@ function ZoneCircleComponent({ zone }: ZoneCircleProps) {
   );
 }
 
-export const ZoneCircle = memo(ZoneCircleComponent);
+function areZoneCirclePropsEqual(prev: ZoneCircleProps, next: ZoneCircleProps): boolean {
+  return (
+    prev.zone.id === next.zone.id &&
+    prev.zone.riskLevel === next.zone.riskLevel &&
+    prev.zone.radiusMeters === next.zone.radiusMeters &&
+    prev.zone.center.latitude === next.zone.center.latitude &&
+    prev.zone.center.longitude === next.zone.center.longitude
+  );
+}
+
+export const ZoneCircle = memo(ZoneCircleComponent, areZoneCirclePropsEqual);

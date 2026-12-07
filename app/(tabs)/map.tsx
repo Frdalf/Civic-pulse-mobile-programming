@@ -1,14 +1,16 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import MapView from 'react-native-maps';
+import MapView, { type Region } from 'react-native-maps';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ClusterMarker } from '@/components/map/ClusterMarker';
 import { ReportMarker } from '@/components/map/ReportMarker';
 import { ZoneCircle } from '@/components/map/ZoneCircle';
 import { colors } from '@/constants/colors';
@@ -17,23 +19,35 @@ import { useGeofence } from '@/hooks/useGeofence';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
 import { useReportStore, useZoneStore } from '@/store';
 import type { Report } from '@/types';
+import {
+  clusterReports,
+  MAX_VISIBLE_MARKERS,
+  type ClusterMarkerItem,
+  type MapRegion,
+} from '@/utils/mapCluster';
 
-const INITIAL_REGION = {
+const INITIAL_REGION: MapRegion = {
   latitude: MALANG_CENTER.latitude,
   longitude: MALANG_CENTER.longitude,
   latitudeDelta: 0.0922,
   longitudeDelta: 0.0421,
 };
 
+const MIN_ZOOM_DELTA = 0.005;
+
 /**
- * Layar Peta Laporan Warga, LBS & Geofencing (Orang 2 — Minggu 1 & 3).
- * Menampilkan sebaran laporan warga, zona rawan bencana ber-radius,
- * posisi perangkat, serta kalkulasi jarak dan notifikasi geofence real-time.
+ * Layar Peta Laporan Warga, LBS & Geofencing (Orang 2 — Minggu 1, 3 & 4).
+ * Menampilkan sebaran laporan warga dengan clustering spasial + batas marker (60 FPS),
+ * zona rawan bencana ber-radius, posisi perangkat, serta notifikasi geofence real-time.
  */
 export default function MapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
+
   const mapRef = useRef<MapView | null>(null);
+  const [region, setRegion] = useState<MapRegion>(INITIAL_REGION);
 
   // Precision selectors sesuai konvensi Zustand UDF
   const reports = useReportStore((s) => s.reports);
@@ -46,6 +60,21 @@ export default function MapScreen() {
   // Hook Geofencing aktif & notifikasi lokal masuk zona (milik Orang 2)
   const { insideZones } = useGeofence(zones, location);
 
+  // Clustering berbasis grid viewport + batas maksimal marker untuk menjaga 60 FPS
+  const { items: mapItems, isCapped } = useMemo(
+    () => clusterReports(reports, region, { maxMarkers: MAX_VISIBLE_MARKERS }),
+    [reports, region],
+  );
+
+  const handleRegionChangeComplete = useCallback((nextRegion: Region) => {
+    setRegion({
+      latitude: nextRegion.latitude,
+      longitude: nextRegion.longitude,
+      latitudeDelta: nextRegion.latitudeDelta,
+      longitudeDelta: nextRegion.longitudeDelta,
+    });
+  }, []);
+
   const handleCalloutPress = useCallback(
     (report: Report) => {
       router.push({
@@ -53,7 +82,23 @@ export default function MapScreen() {
         params: { id: report.id },
       });
     },
-    [router]
+    [router],
+  );
+
+  const handleClusterPress = useCallback(
+    (cluster: ClusterMarkerItem) => {
+      if (!mapRef.current) return;
+      mapRef.current.animateToRegion(
+        {
+          latitude: cluster.coordinate.latitude,
+          longitude: cluster.coordinate.longitude,
+          latitudeDelta: Math.max(region.latitudeDelta / 2.2, MIN_ZOOM_DELTA),
+          longitudeDelta: Math.max(region.longitudeDelta / 2.2, MIN_ZOOM_DELTA),
+        },
+        350,
+      );
+    },
+    [region.latitudeDelta, region.longitudeDelta],
   );
 
   const handleCenterUserLocation = useCallback(() => {
@@ -65,7 +110,7 @@ export default function MapScreen() {
           latitudeDelta: 0.02,
           longitudeDelta: 0.02,
         },
-        500
+        500,
       );
     }
   }, [location]);
@@ -76,6 +121,7 @@ export default function MapScreen() {
         ref={mapRef}
         style={styles.map}
         initialRegion={INITIAL_REGION}
+        onRegionChangeComplete={handleRegionChangeComplete}
         showsUserLocation={permission === 'granted'}
         showsMyLocationButton={false}
         showsCompass={true}
@@ -85,28 +131,45 @@ export default function MapScreen() {
           <ZoneCircle key={zone.id} zone={zone} />
         ))}
 
-        {/* Marker Laporan Warga */}
-        {reports.map((report) => (
-          <ReportMarker
-            key={report.id}
-            report={report}
-            userLocation={location}
-            onCalloutPress={handleCalloutPress}
-          />
-        ))}
+        {/* Marker Laporan Warga (terklaster saat zoom jauh, dibatasi maks. 50 titik) */}
+        {mapItems.map((item) =>
+          item.type === 'cluster' ? (
+            <ClusterMarker
+              key={item.id}
+              cluster={item}
+              onPress={handleClusterPress}
+            />
+          ) : (
+            <ReportMarker
+              key={item.id}
+              report={item.report}
+              userLocation={location}
+              onCalloutPress={handleCalloutPress}
+            />
+          ),
+        )}
       </MapView>
 
-      {/* Floating Info Banner & Status Zona/Izin */}
-      <View style={[styles.topOverlay, { top: insets.top + 8 }]}>
+      {/* Floating Info Banner & Status Zona/Izin — adaptif portrait/landscape */}
+      <View
+        style={[
+          styles.topOverlay,
+          { top: insets.top + 8 },
+          isLandscape && styles.topOverlayLandscape,
+        ]}
+      >
         <View style={styles.badgeCard}>
-          <Text style={styles.badgeTitle}>Peta Civic Pulse</Text>
+          <Text style={styles.badgeTitle} accessibilityRole="header">
+            Peta Civic Pulse
+          </Text>
           <Text style={styles.badgeSubtitle}>
-            {reports.length} laporan · {zones.length} zona rawan bencana
+            {reports.length} laporan · {zones.length} zona rawan
+            {isCapped ? ` · maks. ${MAX_VISIBLE_MARKERS} titik` : ''}
           </Text>
         </View>
 
         {insideZones.length > 0 && (
-          <View style={styles.dangerBanner}>
+          <View style={styles.dangerBanner} accessibilityLiveRegion="polite">
             <Text style={styles.dangerText}>
               🚨 Anda berada di dalam zona: {insideZones.map((z) => z.name).join(', ')}
             </Text>
@@ -122,7 +185,7 @@ export default function MapScreen() {
         )}
       </View>
 
-      {/* Tombol Aksi Cepat: Pusatkan ke Lokasi Saya */}
+      {/* Tombol Aksi Cepat: Pusatkan ke Lokasi Saya (target sentuh 48x48 >= 44px) */}
       {permission === 'granted' && location && (
         <TouchableOpacity
           style={[styles.myLocationFab, { bottom: insets.bottom + 24 }]}
@@ -152,6 +215,9 @@ const styles = StyleSheet.create({
     right: 16,
     gap: 8,
     pointerEvents: 'box-none',
+  },
+  topOverlayLandscape: {
+    maxWidth: 360,
   },
   badgeCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
