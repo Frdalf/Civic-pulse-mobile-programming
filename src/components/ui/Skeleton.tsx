@@ -30,16 +30,14 @@ function SkeletonBase({ width = '100%', height = 16, radius = 8, style }: Props)
 
   useEffect(() => {
     if (reduceMotion) return;
-    opacity.value = withRepeat(
-      withTiming(0.4, { duration: 800, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
+    opacity.set(
+      withRepeat(withTiming(0.4, { duration: 800, easing: Easing.inOut(Easing.ease) }), -1, true),
     );
     // Cleanup: hentikan animasi tak berujung saat unmount.
     return () => cancelAnimation(opacity);
   }, [opacity, reduceMotion]);
 
-  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }));
 
   return (
     <Animated.View
