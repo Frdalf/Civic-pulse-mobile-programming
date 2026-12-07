@@ -34,8 +34,9 @@ export default function CreateReportScreen() {
             key={c}
             label={CATEGORY_META[c].label}
             color={CATEGORY_META[c].color}
+            value={c}
             selected={f.category === c}
-            onPress={() => f.setCategory(c)}
+            onPress={f.selectCategory}
             role="radio"
           />
         ))}

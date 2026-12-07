@@ -1,4 +1,4 @@
-import { memo, useEffect } from 'react';
+import { memo, useCallback, useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated, {
   interpolateColor,
@@ -13,7 +13,10 @@ interface Props {
   label: string;
   selected: boolean;
   color?: string;
-  onPress(): void;
+  /** Nilai yang dikirim ke onPress — supaya parent bisa memberi handler stabil (useCallback)
+   *  untuk semua chip, bukan arrow function inline yang mematahkan React.memo. */
+  value: string;
+  onPress(value: string): void;
   /** 'checkbox' untuk pilihan ganda (kategori), 'radio' untuk pilih satu (status). */
   role?: 'radio' | 'checkbox';
   accessibilityHint?: string;
@@ -26,12 +29,15 @@ function ChipBase({
   label,
   selected,
   color = colors.primary,
+  value,
   onPress,
   role = 'radio',
   accessibilityHint,
 }: Props) {
   const progress = useSharedValue(selected ? 1 : 0);
-  const selectedText = readableTextOn(color);
+  const selectedText = useMemo(() => readableTextOn(color), [color]);
+  const borderStyle = useMemo(() => ({ borderColor: color }), [color]);
+  const handlePress = useCallback(() => onPress(value), [onPress, value]);
 
   useEffect(() => {
     progress.set(withTiming(selected ? 1 : 0, { duration: TRANSITION_MS }));
@@ -46,7 +52,7 @@ function ChipBase({
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       accessibilityRole={role}
       accessibilityState={role === 'checkbox' ? { checked: selected } : { selected }}
       accessibilityLabel={label}
@@ -54,7 +60,7 @@ function ChipBase({
       hitSlop={4}
       style={styles.pressable}
     >
-      <Animated.View style={[styles.chip, { borderColor: color }, chipStyle]}>
+      <Animated.View style={[styles.chip, borderStyle, chipStyle]}>
         <Animated.Text style={[styles.text, selected && styles.textSelected, textStyle]}>
           {label}
         </Animated.Text>

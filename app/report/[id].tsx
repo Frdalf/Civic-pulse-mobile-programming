@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import MapView from 'react-native-maps';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -6,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
 import { ReportMarker } from '@/components/map/ReportMarker';
+import { CATEGORY_DOT } from '@/components/ui/categoryStyles';
 import { ReportDetailSkeleton } from '@/components/ui/ReportDetailSkeleton';
 import { StateView } from '@/components/ui/StateView';
 import { CATEGORY_META, STATUS_LABEL } from '@/constants/categories';
@@ -30,6 +32,12 @@ export default function ReportDetailScreen() {
   );
   const insets = useSafeAreaInsets();
   const { isLandscape } = useResponsiveLayout();
+  // Format tanggal WIB hanya dihitung ulang bila waktu laporan berubah.
+  const createdAt = report?.createdAt;
+  const createdLabel = useMemo(
+    () => (createdAt ? formatWatermarkDate(new Date(createdAt)) : ''),
+    [createdAt],
+  );
 
   if (!report) {
     if (isLoading) return <ReportDetailSkeleton />;
@@ -109,12 +117,12 @@ export default function ReportDetailScreen() {
   const info = (
     <>
       <View style={styles.titleRow}>
-        <View style={[styles.dot, { backgroundColor: meta.color }]} />
+        <View style={[styles.dot, CATEGORY_DOT[report.category]]} />
         <Text style={styles.title} accessibilityRole="header">
           {meta.label}
         </Text>
       </View>
-      <Text style={styles.muted}>{formatWatermarkDate(new Date(report.createdAt))}</Text>
+      <Text style={styles.muted}>{createdLabel}</Text>
       {report.pendingSync ? <Text style={styles.pending}>Menunggu dikirim (offline)</Text> : null}
 
       <Text style={styles.description}>{report.description}</Text>
