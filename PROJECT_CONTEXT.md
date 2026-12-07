@@ -266,8 +266,8 @@ Mapping snake_case DB ↔ camelCase type dilakukan di `src/services/supabase.ts`
 - [x] `app/(tabs)/map.tsx`: peta + marker dari `useReportStore` + jarak ke user di callout.
 
 **Bersama**
-- [ ] Buat proyek Supabase, tabel & bucket §5.4, RLS, aktifkan Realtime.
-- [ ] Sepakati & freeze kontrak §5.
+- [x] Buat proyek Supabase, tabel & bucket §5.4, RLS, aktifkan Realtime (`docs/supabase-schema.sql`, `.env` terisi).
+- [x] Sepakati & freeze kontrak §5 (dipakai sejak Minggu 2; perubahan lewat PR).
 
 ---
 
@@ -313,16 +313,16 @@ Mapping snake_case DB ↔ camelCase type dilakukan di `src/services/supabase.ts`
 **Target:** UI halus 60 FPS, responsif rotasi, checklist audit terisi lengkap.
 
 **Orang 1**
-- [ ] Responsif: `useWindowDimensions`, uji rotasi & 2 ukuran layar.
-- [ ] Animasi `react-native-reanimated`: tombol lapor, transisi kartu, bottom sheet detail.
-- [ ] Skeleton loader di list, detail, vault.
-- [ ] Aksesibilitas: `accessibilityLabel`, target sentuh ≥ 44 px, kontras.
-- [ ] Optimasi render: `React.memo` item, `useCallback` handler, `useMemo` data turunan, `FlatList` (`keyExtractor`, `getItemLayout`, `windowSize`).
-- [ ] Pimpin **Architect's Audit Protocol** di `docs/audit-checklist.md`:
+- [x] Responsif: `useResponsiveLayout` (`useWindowDimensions`), list 2 kolom & detail kiri-kanan saat landscape, maxWidth 720 (PR #10). ⬜ Uji rotasi di 2 HP fisik.
+- [x] Animasi `react-native-reanimated`: tombol scale 0.96, warna chip, `FadeInDown` item list, `FadeIn` foto (PR #10). Bottom sheet detail diganti layout kiri-kanan.
+- [x] Skeleton loader di list, detail, vault + `StateView` empty/error + `ErrorBoundary` root (PR #9).
+- [x] Aksesibilitas: role/label/hint, target ≥ 44 px, kontras WCAG AA + test kontras (PR #10). ⬜ Uji TalkBack & font besar di HP.
+- [x] Optimasi render: `React.memo` + handler chip stabil, `useCallback`/`useMemo`, tuning `FlatList` (`getItemLayout` sengaja tidak dipakai karena tinggi ikut skala font) (PR #11).
+- [x] Pimpin **Architect's Audit Protocol** di `docs/audit-checklist.md`:
   - Check 1: Explicit Error Handling & Permissions
   - Check 2: Graceful Fallbacks & Skeleton UI
   - Check 3: Unsubscribe & Cleanup (Zero Memory Leak)
-- [ ] Profiling dengan Perf Monitor/React DevTools Profiler, screenshot bukti.
+- [~] Profiling: panduan `docs/profiling.md` + seed 60 laporan siap (PR #11). ⬜ Ukur FPS di HP & simpan screenshot ke `docs/screenshots/`.
 
 **Orang 2**
 - [x] Optimasi peta: marker di-memo, `tracksViewChanges={false}`, clustering/batas jumlah marker.
@@ -330,7 +330,7 @@ Mapping snake_case DB ↔ camelCase type dilakukan di `src/services/supabase.ts`
 - [x] Refactor kode via Antigravity IDE, simpan prompt di `docs/prompts/`.
 
 **Bersama**
-- [ ] Simpan bukti master prompting Antigravity (`docs/prompts/*.md`).
+- [x] Simpan bukti master prompting (`docs/prompts/o1-minggu4-ui-audit.md`, `o2-minggu4-perf-audit.md`). ⬜ Orang 1 isi tabel koreksi manual.
 
 ---
 
@@ -338,19 +338,37 @@ Mapping snake_case DB ↔ camelCase type dilakukan di `src/services/supabase.ts`
 **Target:** semua test lulus, APK terpasang di HP fisik, laporan PDF final, siap demo.
 
 **Orang 1**
-- [ ] Unit test store Zustand (`__tests__/store/*`).
-- [ ] `eas.json` profile `preview` (`buildType: apk`), build APK, uji di HP kedua anggota.
-- [ ] Bersihkan repo: tidak ada credential, README lengkap (instalasi, arsitektur, cara menjalankan, struktur folder).
+- [x] Unit test store Zustand (`__tests__/store/*`, PR #13).
+- [~] `eas.json` profile `preview` (`buildType: apk`) siap (PR #14). ⬜ Daftarkan env di EAS, `npx eas-cli build -p android --profile preview`, uji APK di HP kedua anggota.
+- [x] Bersihkan repo: tidak ada credential, Maps key via env (`app.config.ts`), README lengkap (PR #14).
 
 **Orang 2**
-- [ ] Unit test `haversineKm`, `isInsideZone`, formatter watermark (`__tests__/utils/*`).
+- [x] Unit test `haversineKm`, `isInsideZone`, formatter watermark (`__tests__/utils/*`).
 - [ ] Uji skenario lapangan: masuk zona, offline → online, foto watermark.
 
 **Bersama**
-- [ ] Integration test UI (min. form lapor & list + filter) dengan `@testing-library/react-native`.
+- [x] Integration test UI: form lapor, list + filter (debounce 300 ms), vault (`__tests__/ui/*`, PR #13).
 - [ ] Laporan PDF: Bab I (SDG 11), Bab II (arsitektur & Zustand UDF), Bab III (audit & profiling 16 ms), Bab IV (AIK: Ikhlas, Itqan, Amanah), Bab V (kesimpulan).
 - [ ] Skenario demo: lapor → muncul real-time di HP lain → masuk zona → filter → vault. Latihan tanya jawab, **kedua anggota menguasai semua fitur**.
 - [ ] Kumpul di Moodle: link repo, APK, PDF.
+
+---
+
+## 6.1 Status Proyek (diperbarui 7 Des 2026)
+
+**Sudah selesai (di `main`, PR #1–#14):** semua tugas kode Minggu 1–5 kedua anggota. Verifikasi terakhir:
+`tsc` 0 error, `expo lint` bersih, Jest 80 test lulus (16 suite), `expo config` valid.
+
+**Belum dilakukan (manual / non-kode):**
+1. Build APK: `npx eas-cli login` → `init` → `env:create` (3 variabel, environment `preview`) → `build -p android --profile preview`.
+2. Buat Google Maps Android API key, batasi ke `id.ac.umm.civicpulse` + SHA-1 EAS (tanpa ini peta APK kosong).
+3. Uji APK di HP kedua anggota: login, lapor (kamera + GPS + watermark), filter, detail, vault, offline → online, masuk zona, rotasi, TalkBack, font besar.
+4. Ukur FPS sebelum/sesudah → `docs/profiling.md`; screenshot → `docs/screenshots/`.
+5. Isi tabel koreksi manual di `docs/prompts/o1-minggu4-ui-audit.md`.
+6. Laporan PDF Bab I–V, skenario & latihan demo, kumpul di Moodle (repo, APK, PDF).
+7. Opsional: `chore(deps)` naik ke Expo 58.1.x (`npx expo install --fix`).
+
+Catatan: `origin/dev` tertinggal (hanya PR #1); semua branch dibuat dari `main`.
 
 ---
 
