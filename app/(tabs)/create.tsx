@@ -58,6 +58,16 @@ export default function CreateReportScreen() {
           ? `${f.location.latitude.toFixed(5)}, ${f.location.longitude.toFixed(5)}`
           : (f.locationError ?? 'Mencari lokasi…')}
       </Text>
+      {f.locationPermission === 'denied' ? (
+        <View style={styles.permission}>
+          <Button
+            label="Buka Pengaturan Lokasi"
+            variant="secondary"
+            onPress={() => void f.openLocationSettings()}
+            accessibilityHint="Lokasi wajib untuk menandai titik laporan"
+          />
+        </View>
+      ) : null}
 
       <Text style={styles.label}>Foto</Text>
       {f.photoUri ? (
@@ -76,6 +86,16 @@ export default function CreateReportScreen() {
         accessibilityHint="Membuka kamera; koordinat dan waktu dicetak di foto"
       />
 
+      {f.cameraDenied ? (
+        <View style={styles.permission}>
+          <Button
+            label="Buka Pengaturan Kamera"
+            variant="secondary"
+            onPress={() => void f.openCameraSettings()}
+          />
+        </View>
+      ) : null}
+
       <View style={styles.spacer} />
       <ErrorText message={f.error} />
       <Button
@@ -89,6 +109,7 @@ export default function CreateReportScreen() {
 }
 
 const styles = StyleSheet.create({
+  permission: { marginTop: 8, marginBottom: 8 },
   title: { marginBottom: 16, fontSize: 24, fontWeight: '700', color: colors.text },
   label: { marginBottom: 6, fontWeight: '600', color: colors.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },

@@ -1,5 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
 
+import { isNetworkError } from '@/utils/network';
+
+import { OFFLINE_MESSAGE } from './errors';
 import * as secureStorage from './secureStorage';
 import { getSupabase } from './supabase';
 
@@ -13,10 +16,23 @@ function toAuthUser(session: Session): AuthUser {
 }
 
 async function persist(session: Session): Promise<void> {
-  await secureStorage.saveTokens({
-    accessToken: session.access_token,
-    refreshToken: session.refresh_token,
-  });
+  try {
+    await secureStorage.saveTokens({
+      accessToken: session.access_token,
+      refreshToken: session.refresh_token,
+    });
+  } catch {
+    throw new Error('Gagal menyimpan sesi secara aman di perangkat. Coba lagi.');
+  }
+}
+
+/** Email terakhir hanya untuk kenyamanan (prefill); gagal simpan tidak menggagalkan login. */
+async function rememberEmail(email: string): Promise<void> {
+  try {
+    await secureStorage.setCredentialEmail(email);
+  } catch (e) {
+    console.warn('[auth] Gagal menyimpan email terakhir:', e);
+  }
 }
 
 /** Terjemahkan pesan error Supabase yang umum ke Bahasa Indonesia. */
@@ -26,7 +42,7 @@ function translate(message: string): string {
   if (m.includes('email not confirmed')) return 'Email belum dikonfirmasi. Cek kotak masuk Anda.';
   if (m.includes('already registered')) return 'Email sudah terdaftar.';
   if (m.includes('password should be at least')) return 'Password minimal 6 karakter.';
-  if (m.includes('network') || m.includes('fetch')) return 'Tidak dapat terhubung ke server.';
+  if (m.includes('network') || m.includes('fetch')) return OFFLINE_MESSAGE;
   return message;
 }
 
@@ -35,7 +51,7 @@ export async function signIn(email: string, password: string): Promise<AuthUser>
   if (error) throw new Error(translate(error.message));
   if (!data.session) throw new Error('Sesi tidak diterima dari server.');
   await persist(data.session);
-  await secureStorage.setCredentialEmail(email);
+  await rememberEmail(email);
   return toAuthUser(data.session);
 }
 
@@ -47,10 +63,18 @@ export interface SignUpResult {
 export async function signUp(email: string, password: string, nik?: string): Promise<SignUpResult> {
   const { data, error } = await getSupabase().auth.signUp({ email, password });
   if (error) throw new Error(translate(error.message));
-  if (nik) await secureStorage.setNik(nik); // NIK hanya disimpan lokal & terenkripsi.
+  if (nik) {
+    // NIK hanya disimpan lokal & terenkripsi. Akun sudah terbuat, jadi kegagalan di sini
+    // dilaporkan dengan jelas alih-alih pesan "gagal mendaftar".
+    try {
+      await secureStorage.setNik(nik);
+    } catch {
+      throw new Error('Akun berhasil dibuat, tetapi NIK gagal disimpan. Silakan masuk.');
+    }
+  }
   if (!data.session) return { user: null };
   await persist(data.session);
-  await secureStorage.setCredentialEmail(email);
+  await rememberEmail(email);
   return { user: toAuthUser(data.session) };
 }
 
@@ -62,7 +86,12 @@ export async function restoreSession(): Promise<AuthUser | null> {
     access_token: tokens.accessToken,
     refresh_token: tokens.refreshToken,
   });
+  if (error && isNetworkError(error)) {
+    // Offline saat app dibuka: JANGAN hapus token, agar sesi pulih saat online lagi.
+    throw new Error(OFFLINE_MESSAGE);
+  }
   if (error || !data.session) {
+    // Token ditolak server (kedaluwarsa / dicabut): bersihkan, user login ulang.
     await secureStorage.deleteTokens();
     return null;
   }

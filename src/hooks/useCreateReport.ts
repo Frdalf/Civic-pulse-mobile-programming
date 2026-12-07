@@ -2,7 +2,8 @@
 import { useCallback, useState } from 'react';
 
 import { REPORT_CATEGORIES } from '@/constants/categories';
-import { useLocationTracking } from '@/hooks/useLocationTracking';
+import { useLocationTracking, type LocationPermissionStatus } from '@/hooks/useLocationTracking';
+import { usePermission } from '@/hooks/usePermission';
 import { capturePhoto } from '@/services/camera';
 import { offlineQueue } from '@/services/offlineQueue';
 import { insertReport, uploadReportPhoto } from '@/services/reports';
@@ -25,6 +26,11 @@ export interface UseCreateReport {
   photoUri: string | null;
   location: Coordinate | null;
   locationError: string | null;
+  locationPermission: LocationPermissionStatus;
+  /** true bila izin kamera ditolak — UI menampilkan tombol "Buka Pengaturan". */
+  cameraDenied: boolean;
+  openCameraSettings(): Promise<void>;
+  openLocationSettings(): Promise<void>;
   isCapturing: boolean;
   isSubmitting: boolean;
   error: string | null;
@@ -38,7 +44,13 @@ export interface UseCreateReport {
 }
 
 export function useCreateReport(): UseCreateReport {
-  const { location, error: locationError } = useLocationTracking();
+  const { location, error: locationError, permission: locationPermission } = useLocationTracking();
+  const {
+    request: requestCamera,
+    status: cameraStatus,
+    openSettings: openCameraSettings,
+  } = usePermission('camera');
+  const { openSettings: openLocationSettings } = usePermission('location');
   const user = useAuthStore((s) => s.user);
   const upsertReport = useReportStore((s) => s.upsertReport);
 
@@ -63,6 +75,14 @@ export function useCreateReport(): UseCreateReport {
     setError(null);
     setIsCapturing(true);
     try {
+      // Izin Just-In-Time: diminta saat tombol foto ditekan. Penolakan dijelaskan ke user
+      // (capturePhoto sendiri mengembalikan null untuk batal MAUPUN izin ditolak).
+      if (!(await requestCamera())) {
+        setError(
+          'Izin kamera ditolak. Foto dibutuhkan sebagai bukti laporan — izinkan kamera di Pengaturan.',
+        );
+        return;
+      }
       const raw = await capturePhoto();
       if (!raw) return; // dibatalkan atau izin ditolak
       setPhotoUri(await applyWatermark(raw, location, new Date()));
@@ -71,7 +91,7 @@ export function useCreateReport(): UseCreateReport {
     } finally {
       setIsCapturing(false);
     }
-  }, [location]);
+  }, [location, requestCamera]);
 
   const submit = useCallback(async () => {
     if (!user) return fail('Anda harus masuk terlebih dulu.');
@@ -136,6 +156,10 @@ export function useCreateReport(): UseCreateReport {
     error,
     setCategory,
     selectCategory,
+    locationPermission,
+    cameraDenied: cameraStatus === 'denied',
+    openCameraSettings,
+    openLocationSettings,
     setDescription,
     takePhoto,
     submit,

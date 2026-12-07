@@ -3,6 +3,7 @@ import { File } from 'expo-file-system';
 import { STORAGE_BUCKET_REPORT_PHOTOS } from '@/constants/config';
 import type { Report } from '@/types';
 
+import { toServiceError } from './errors';
 import { getSupabase, toReport, toReportInsert, type DbReportRow } from './supabase';
 
 export type NewReport = Pick<Report, 'userId' | 'category' | 'description' | 'location'>;
@@ -13,11 +14,16 @@ export type NewReport = Pick<Report, 'userId' | 'category' | 'description' | 'lo
  * @returns URL publik foto.
  */
 export async function uploadReportPhoto(localUri: string, userId: string): Promise<string> {
-  const bytes = await new File(localUri).arrayBuffer();
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await new File(localUri).arrayBuffer();
+  } catch {
+    throw new Error('Foto laporan tidak dapat dibaca dari perangkat. Ambil ulang foto.');
+  }
   const path = `${userId}/${Date.now()}.jpg`;
   const storage = getSupabase().storage.from(STORAGE_BUCKET_REPORT_PHOTOS);
   const { error } = await storage.upload(path, bytes, { contentType: 'image/jpeg' });
-  if (error) throw new Error(`Gagal mengunggah foto: ${error.message}`);
+  if (error) throw toServiceError('Gagal mengunggah foto', error);
   return storage.getPublicUrl(path).data.publicUrl;
 }
 
@@ -28,7 +34,7 @@ export async function insertReport(r: NewReport, photoUrl: string | null): Promi
     .insert(toReportInsert({ ...r, photoUrl }))
     .select()
     .single<DbReportRow>();
-  if (error) throw new Error(`Gagal menyimpan laporan: ${error.message}`);
+  if (error) throw toServiceError('Gagal menyimpan laporan', error);
   return toReport(data);
 }
 
@@ -40,7 +46,7 @@ export async function fetchReports(limit = 200): Promise<Report[]> {
     .order('created_at', { ascending: false })
     .limit(limit)
     .returns<DbReportRow[]>();
-  if (error) throw new Error(`Gagal memuat laporan: ${error.message}`);
+  if (error) throw toServiceError('Gagal memuat laporan', error);
   return data.map(toReport);
 }
 
@@ -50,9 +56,13 @@ export async function fetchReports(limit = 200): Promise<Report[]> {
  */
 export async function searchReportIds(query: string, signal?: AbortSignal): Promise<string[]> {
   const escaped = query.replace(/[%_\\]/g, (c) => `\\${c}`);
-  let req = getSupabase().from('reports').select('id').ilike('description', `%${escaped}%`).limit(500);
+  let req = getSupabase()
+    .from('reports')
+    .select('id')
+    .ilike('description', `%${escaped}%`)
+    .limit(500);
   if (signal) req = req.abortSignal(signal);
   const { data, error } = await req.returns<{ id: string }[]>();
-  if (error) throw new Error(`Gagal mencari laporan: ${error.message}`);
+  if (error) throw toServiceError('Gagal mencari laporan', error);
   return data.map((r) => r.id);
 }
