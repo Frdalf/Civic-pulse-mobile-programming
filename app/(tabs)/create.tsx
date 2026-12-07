@@ -36,6 +36,7 @@ export default function CreateReportScreen() {
             color={CATEGORY_META[c].color}
             selected={f.category === c}
             onPress={() => f.setCategory(c)}
+            role="radio"
           />
         ))}
       </View>
@@ -47,10 +48,11 @@ export default function CreateReportScreen() {
         multiline
         maxLength={500}
         placeholder="Jelaskan masalah dan patokan lokasinya"
+        accessibilityHint="Minimal 10 karakter"
       />
 
       <Text style={styles.label}>Lokasi</Text>
-      <Text style={styles.location}>
+      <Text style={styles.location} accessibilityLiveRegion="polite">
         {f.location
           ? `${f.location.latitude.toFixed(5)}, ${f.location.longitude.toFixed(5)}`
           : (f.locationError ?? 'Mencari lokasi…')}
@@ -75,7 +77,12 @@ export default function CreateReportScreen() {
 
       <View style={styles.spacer} />
       <ErrorText message={f.error} />
-      <Button label="Kirim Laporan" onPress={onSubmit} loading={f.isSubmitting} />
+      <Button
+        label="Kirim Laporan"
+        onPress={onSubmit}
+        loading={f.isSubmitting}
+        accessibilityHint="Mengirim laporan; disimpan offline bila tidak ada koneksi"
+      />
     </FormScreen>
   );
 }
