@@ -1,6 +1,7 @@
 // Milik Orang 1 — logika form lapor (screen app/(tabs)/create.tsx tetap tipis).
 import { useCallback, useState } from 'react';
 
+import { REPORT_CATEGORIES } from '@/constants/categories';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
 import { capturePhoto } from '@/services/camera';
 import { offlineQueue } from '@/services/offlineQueue';
@@ -28,6 +29,8 @@ export interface UseCreateReport {
   isSubmitting: boolean;
   error: string | null;
   setCategory(c: ReportCategory): void;
+  /** Handler stabil untuk Chip (menerima value string dari chip). */
+  selectCategory(value: string): void;
   setDescription(d: string): void;
   takePhoto(): Promise<void>;
   /** @returns 'terkirim', 'antre' (disimpan offline), atau false bila gagal. */
@@ -45,6 +48,12 @@ export function useCreateReport(): UseCreateReport {
   const [isCapturing, setIsCapturing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const selectCategory = useCallback((value: string) => {
+    if ((REPORT_CATEGORIES as readonly string[]).includes(value)) {
+      setCategory(value as ReportCategory);
+    }
+  }, []);
 
   const takePhoto = useCallback(async () => {
     if (!location) {
@@ -126,6 +135,7 @@ export function useCreateReport(): UseCreateReport {
     isSubmitting,
     error,
     setCategory,
+    selectCategory,
     setDescription,
     takePhoto,
     submit,

@@ -1,6 +1,13 @@
 import { router } from 'expo-router';
-import { useCallback } from 'react';
-import { FlatList, ScrollView, StyleSheet, View, type ListRenderItem } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import {
+  FlatList,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ListRenderItem,
+} from 'react-native';
 
 import { Chip } from '@/components/ui/Chip';
 import { ErrorText } from '@/components/ui/ErrorText';
@@ -48,6 +55,32 @@ export default function ReportsScreen() {
     [openDetail, twoColumns],
   );
 
+  // Elemen empty state di-memo: elemen baru tiap render membuat FlatList ikut render ulang
+  // (layar ini render ulang di setiap ketikan search).
+  const hasReports = c.totalCount > 0;
+  const { resetAll } = c;
+  const emptyComponent = useMemo(
+    () =>
+      hasReports ? (
+        <StateView
+          icon="🔍"
+          title="Tidak ada yang cocok"
+          message="Coba kata kunci lain atau ubah filter."
+          actionLabel="Reset filter"
+          onAction={resetAll}
+        />
+      ) : (
+        <StateView
+          icon="📭"
+          title="Belum ada laporan"
+          message="Jadilah yang pertama melaporkan masalah di sekitarmu."
+          actionLabel="Buat laporan pertama"
+          onAction={goToCreate}
+        />
+      ),
+    [hasReports, resetAll],
+  );
+
   return (
     <ScreenPlaceholder title="Laporan" description={`${results.length} laporan`}>
       <View style={styles.controls}>
@@ -58,8 +91,9 @@ export default function ReportsScreen() {
               key={cat}
               label={CATEGORY_META[cat].label}
               color={CATEGORY_META[cat].color}
+              value={cat}
               selected={c.filter.categories.includes(cat)}
-              onPress={() => c.toggleCategory(cat)}
+              onPress={c.toggleCategory}
               role="checkbox"
               accessibilityHint="Saring laporan berdasarkan kategori ini"
             />
@@ -70,8 +104,9 @@ export default function ReportsScreen() {
             <Chip
               key={st}
               label={st === 'semua' ? 'Semua status' : STATUS_LABEL[st]}
+              value={st}
               selected={c.filter.status === st}
-              onPress={() => c.setStatus(st)}
+              onPress={c.setStatus}
               accessibilityHint="Saring laporan berdasarkan status"
             />
           ))}
@@ -106,25 +141,15 @@ export default function ReportsScreen() {
           refreshing={c.isLoading}
           onRefresh={c.refresh}
           keyboardDismissMode="on-drag"
-          ListEmptyComponent={
-            c.totalCount === 0 ? (
-              <StateView
-                icon="📭"
-                title="Belum ada laporan"
-                message="Jadilah yang pertama melaporkan masalah di sekitarmu."
-                actionLabel="Buat laporan pertama"
-                onAction={goToCreate}
-              />
-            ) : (
-              <StateView
-                icon="🔍"
-                title="Tidak ada yang cocok"
-                message="Coba kata kunci lain atau ubah filter."
-                actionLabel="Reset filter"
-                onAction={c.resetAll}
-              />
-            )
-          }
+          ListEmptyComponent={emptyComponent}
+          // Virtualisasi: render awal kecil, batch kecil, jendela render sempit.
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={50}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
+          // getItemLayout sengaja TIDAK dipakai: tinggi item bergantung panjang deskripsi
+          // (1–2 baris) dan skala font aksesibilitas, jadi tidak tetap.
         />
       )}
     </ScreenPlaceholder>

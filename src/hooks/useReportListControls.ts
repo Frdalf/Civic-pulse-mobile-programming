@@ -4,7 +4,21 @@ import { useCallback, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useReportStore } from '@/store';
+import { REPORT_CATEGORIES } from '@/constants/categories';
 import type { ReportCategory, ReportStatus } from '@/types';
+
+const STATUSES: readonly (ReportStatus | 'semua')[] = [
+  'semua',
+  'baru',
+  'diverifikasi',
+  'diproses',
+  'selesai',
+];
+
+const isCategory = (v: string): v is ReportCategory =>
+  (REPORT_CATEGORIES as readonly string[]).includes(v);
+const isStatus = (v: string): v is ReportStatus | 'semua' =>
+  (STATUSES as readonly string[]).includes(v);
 
 export function useReportListControls(setQuery: (q: string) => void) {
   const { filter, setFilter, resetFilter, isLoading, error, loadReports, totalCount } =
@@ -29,20 +43,26 @@ export function useReportListControls(setQuery: (q: string) => void) {
     [setQuery],
   );
 
+  // Handler STABIL untuk semua chip (dependensi hanya setFilter yang tetap):
+  // kategori aktif dibaca dari store saat ditekan, bukan dari closure render.
+  // Dengan begitu Chip (React.memo) tidak ikut render ulang setiap ketikan di search.
   const toggleCategory = useCallback(
-    (cat: ReportCategory) => {
-      const selected = filter.categories.includes(cat);
+    (value: string) => {
+      if (!isCategory(value)) return;
+      const current = useReportStore.getState().filter.categories;
       setFilter({
-        categories: selected
-          ? filter.categories.filter((c) => c !== cat)
-          : [...filter.categories, cat],
+        categories: current.includes(value)
+          ? current.filter((c) => c !== value)
+          : [...current, value],
       });
     },
-    [filter.categories, setFilter],
+    [setFilter],
   );
 
   const setStatus = useCallback(
-    (status: ReportStatus | 'semua') => setFilter({ status }),
+    (value: string) => {
+      if (isStatus(value)) setFilter({ status: value });
+    },
     [setFilter],
   );
 
