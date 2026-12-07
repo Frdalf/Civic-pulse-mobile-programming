@@ -1,14 +1,27 @@
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { CrashScreen } from '@/components/ui/CrashScreen';
 import { colors } from '@/constants/colors';
 import { subscribeTokenRefresh } from '@/services/auth';
 import { isSupabaseConfigured } from '@/services/supabase';
 import { WatermarkBurner } from '@/components/WatermarkBurner';
 import { useAuthStore } from '@/store';
+
+/**
+ * Error boundary root (konvensi Expo Router): error render di layar mana pun
+ * menampilkan CrashScreen, bukan layar merah / app tertutup.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <SafeAreaProvider>
+      <CrashScreen error={error} onRetry={() => void retry()} />
+    </SafeAreaProvider>
+  );
+}
 
 export default function RootLayout() {
   const hydrate = useAuthStore((s) => s.hydrate);
