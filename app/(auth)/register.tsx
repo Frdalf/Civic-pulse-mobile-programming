@@ -7,11 +7,13 @@ import { ErrorText } from '@/components/ui/ErrorText';
 import { FormScreen } from '@/components/ui/FormScreen';
 import { TextField } from '@/components/ui/TextField';
 import { colors } from '@/constants/colors';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { useAuthStore } from '@/store';
 
 const NIK_PATTERN = /^\d{16}$/;
 
 export default function RegisterScreen() {
+  const { isLandscape } = useResponsiveLayout();
   const register = useAuthStore((s) => s.register);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,7 +46,7 @@ export default function RegisterScreen() {
 
   return (
     <FormScreen>
-      <Text style={styles.title} accessibilityRole="header">
+      <Text style={[styles.title, isLandscape && styles.titleCompact]} accessibilityRole="header">
         Daftar Akun
       </Text>
       <TextField
@@ -76,6 +78,7 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  titleCompact: { marginTop: 8 },
   title: { marginTop: 32, marginBottom: 24, fontSize: 28, fontWeight: '800', color: colors.text },
   note: { marginTop: -4, marginBottom: 12, fontSize: 12, color: colors.textMuted },
   info: { marginBottom: 12, color: colors.primary },

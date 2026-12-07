@@ -1,25 +1,64 @@
-import { memo } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { memo, useEffect } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
-import { colors } from '@/constants/colors';
+import { colors, readableTextOn } from '@/constants/colors';
 
 interface Props {
   label: string;
   selected: boolean;
   color?: string;
   onPress(): void;
+  /** 'checkbox' untuk pilihan ganda (kategori), 'radio' untuk pilih satu (status). */
+  role?: 'radio' | 'checkbox';
+  accessibilityHint?: string;
 }
 
-function ChipBase({ label, selected, color = colors.primary, onPress }: Props) {
+const TRANSITION_MS = 180;
+
+/** Chip filter. Warna latar & teks bertransisi halus saat aktif (UI thread). */
+function ChipBase({
+  label,
+  selected,
+  color = colors.primary,
+  onPress,
+  role = 'radio',
+  accessibilityHint,
+}: Props) {
+  const progress = useSharedValue(selected ? 1 : 0);
+  const selectedText = readableTextOn(color);
+
+  useEffect(() => {
+    progress.set(withTiming(selected ? 1 : 0, { duration: TRANSITION_MS }));
+  }, [selected, progress]);
+
+  const chipStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(progress.get(), [0, 1], [colors.surface, color]),
+  }));
+  const textStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(progress.get(), [0, 1], [colors.text, selectedText]),
+  }));
+
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityRole={role}
+      accessibilityState={role === 'checkbox' ? { checked: selected } : { selected }}
       accessibilityLabel={label}
-      style={[styles.chip, { borderColor: color }, selected && { backgroundColor: color }]}
+      accessibilityHint={accessibilityHint}
+      hitSlop={4}
+      style={styles.pressable}
     >
-      <Text style={[styles.text, selected && styles.textSelected]}>{label}</Text>
+      <Animated.View style={[styles.chip, { borderColor: color }, chipStyle]}>
+        <Animated.Text style={[styles.text, selected && styles.textSelected, textStyle]}>
+          {label}
+        </Animated.Text>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -27,16 +66,15 @@ function ChipBase({ label, selected, color = colors.primary, onPress }: Props) {
 export const Chip = memo(ChipBase);
 
 const styles = StyleSheet.create({
+  pressable: { marginRight: 8, marginBottom: 8 },
   chip: {
     minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 14,
-    marginRight: 8,
-    marginBottom: 8,
+    paddingVertical: 8,
     borderRadius: 22,
     borderWidth: 1,
-    backgroundColor: colors.surface,
   },
-  text: { color: colors.text },
-  textSelected: { color: '#FFFFFF', fontWeight: '600' },
+  text: { fontSize: 14 },
+  textSelected: { fontWeight: '600' },
 });

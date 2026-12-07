@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { useEffect } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { OfflineBanner } from '@/components/ui/OfflineBanner';
 import { colors } from '@/constants/colors';
@@ -12,7 +12,16 @@ import { useReportStore, useZoneStore } from '@/store';
 // Ikon emoji dipakai agar tidak menambah library ikon (lihat §2).
 function icon(glyph: string) {
   function TabIcon({ focused }: { focused: boolean }) {
-    return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{glyph}</Text>;
+    // Ikon dekoratif: label tab sudah dibacakan pembaca layar.
+    return (
+      <Text
+        style={focused ? styles.iconFocused : styles.icon}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      >
+        {glyph}
+      </Text>
+    );
   }
   return TabIcon;
 }
@@ -61,3 +70,8 @@ export default function TabLayout() {
     </OfflineBanner>
   );
 }
+
+const styles = StyleSheet.create({
+  icon: { fontSize: 20, opacity: 0.5 },
+  iconFocused: { fontSize: 20, opacity: 1 },
+});

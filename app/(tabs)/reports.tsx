@@ -11,6 +11,7 @@ import { SearchBar } from '@/components/ui/SearchBar';
 import { StateView } from '@/components/ui/StateView';
 import { CATEGORY_META, REPORT_CATEGORIES, STATUS_LABEL } from '@/constants/categories';
 import { useReportFilter } from '@/hooks/useReportFilter';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { useReportListControls } from '@/hooks/useReportListControls';
 import type { Report, ReportStatus } from '@/types';
 
@@ -28,14 +29,23 @@ const STATUS_OPTIONS: (ReportStatus | 'semua')[] = [
 export default function ReportsScreen() {
   const { results, isSearching, setQuery } = useReportFilter();
   const c = useReportListControls(setQuery);
+  const { listColumns } = useResponsiveLayout();
+  const twoColumns = listColumns === 2;
 
   const openDetail = useCallback((id: string) => {
     router.push({ pathname: '/report/[id]', params: { id } });
   }, []);
 
   const renderItem = useCallback<ListRenderItem<Report>>(
-    ({ item }) => <ReportListItem report={item} onPress={openDetail} />,
-    [openDetail],
+    ({ item, index }) => (
+      <ReportListItem
+        report={item}
+        index={index}
+        onPress={openDetail}
+        style={twoColumns ? styles.itemTwoCol : undefined}
+      />
+    ),
+    [openDetail, twoColumns],
   );
 
   return (
@@ -50,6 +60,8 @@ export default function ReportsScreen() {
               color={CATEGORY_META[cat].color}
               selected={c.filter.categories.includes(cat)}
               onPress={() => c.toggleCategory(cat)}
+              role="checkbox"
+              accessibilityHint="Saring laporan berdasarkan kategori ini"
             />
           ))}
         </ScrollView>
@@ -60,6 +72,7 @@ export default function ReportsScreen() {
               label={st === 'semua' ? 'Semua status' : STATUS_LABEL[st]}
               selected={c.filter.status === st}
               onPress={() => c.setStatus(st)}
+              accessibilityHint="Saring laporan berdasarkan status"
             />
           ))}
         </ScrollView>
@@ -83,6 +96,10 @@ export default function ReportsScreen() {
         />
       ) : (
         <FlatList
+          // numColumns tidak bisa diubah saat runtime → key berubah agar FlatList di-mount ulang.
+          key={`cols-${listColumns}`}
+          numColumns={listColumns}
+          contentContainerStyle={twoColumns ? styles.listTwoCol : undefined}
           data={results}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
@@ -117,4 +134,6 @@ export default function ReportsScreen() {
 const styles = StyleSheet.create({
   controls: { paddingHorizontal: 16 },
   row: { flexGrow: 0, marginBottom: 4 },
+  listTwoCol: { paddingHorizontal: 8 },
+  itemTwoCol: { flex: 1, marginHorizontal: 8 },
 });
