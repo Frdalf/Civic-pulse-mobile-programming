@@ -10,9 +10,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "id.ac.umm.civicpulse",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Civic Pulse membutuhkan akses lokasi untuk menampilkan posisi Anda di peta dan menghitung jarak ke laporan warga.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Civic Pulse membutuhkan akses lokasi untuk memantau geofencing area rawan bencana secara real-time.",
-        "NSLocationAlwaysUsageDescription": "Civic Pulse membutuhkan akses lokasi di latar belakang untuk peringatan bahaya zona bencana."
+        "NSLocationWhenInUseUsageDescription": "Civic Pulse membutuhkan akses lokasi untuk menampilkan posisi Anda di peta dan menghitung jarak ke laporan warga."
       }
     },
     "android": {
@@ -26,13 +24,15 @@
       "package": "id.ac.umm.civicpulse",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "CAMERA"
       ],
-      "config": {
-        "googleMaps": {
-          "apiKey": ""
-        }
-      }
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -43,8 +43,6 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Civic Pulse membutuhkan akses lokasi untuk mendeteksi posisi Anda saat melaporkan insiden dan memantau geofencing area rawan.",
-          "locationAlwaysPermission": "Civic Pulse membutuhkan akses lokasi di latar belakang untuk peringatan bahaya zona bencana.",
           "locationWhenInUsePermission": "Civic Pulse membutuhkan akses lokasi untuk menampilkan peta dan menghitung jarak laporan warga."
         }
       ],
@@ -52,10 +50,12 @@
         "expo-image-picker",
         {
           "cameraPermission": "Civic Pulse membutuhkan kamera untuk memotret kondisi infrastruktur yang Anda laporkan.",
-          "photosPermission": false
+          "photosPermission": false,
+          "microphonePermission": false
         }
       ]
     ],
-    "scheme": "civicpulse"
+    "scheme": "civicpulse",
+    "description": "Pelaporan infrastruktur kota rusak dan peringatan dini bencana berbasis komunitas (SDG 11)."
   }
 }
