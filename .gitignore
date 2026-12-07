@@ -43,3 +43,6 @@ yarn-error.*
 # secrets (PROJECT_CONTEXT §3.2.6)
 .env
 !.env.example
+
+# hasil npm run test:coverage
+coverage/
