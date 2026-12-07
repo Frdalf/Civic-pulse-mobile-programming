@@ -8,20 +8,37 @@ import {
 } from '@/services/watermark';
 import { formatWatermarkCoordinates, formatWatermarkDate } from '@/utils/watermark';
 
+const LAYOUT_SETTLE_DELAY_MS = 120;
+
 /**
  * Komponen tersembunyi (off-screen) untuk merender foto beserta teks watermark
  * dan mencetaknya secara permanen ke pixel berkas gambar menggunakan `react-native-view-shot`.
  *
  * Komponen ini dipasang di root layout (`app/_layout.tsx`).
+ * Cleanup: melepas handler registrasi dan membersihkan timer tertunda saat unmount.
  */
 export function WatermarkBurner() {
   const [job, setJob] = useState<WatermarkJob | null>(null);
   const viewShotRef = useRef<ViewShotRef>(null);
+  const isMountedRef = useRef<boolean>(true);
+  const captureTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    return registerWatermarkHandler((newJob) => {
-      setJob(newJob);
+    isMountedRef.current = true;
+    const unregister = registerWatermarkHandler((newJob) => {
+      if (isMountedRef.current) {
+        setJob(newJob);
+      }
     });
+
+    return () => {
+      isMountedRef.current = false;
+      if (captureTimerRef.current) {
+        clearTimeout(captureTimerRef.current);
+        captureTimerRef.current = null;
+      }
+      unregister();
+    };
   }, []);
 
   const handleCapture = async () => {
@@ -29,7 +46,15 @@ export function WatermarkBurner() {
 
     try {
       // Jeda singkat agar teks watermark dan gambar selesai dilayout sempurna
-      await new Promise((r) => setTimeout(r, 120));
+      await new Promise<void>((resolve) => {
+        if (captureTimerRef.current) clearTimeout(captureTimerRef.current);
+        captureTimerRef.current = setTimeout(() => {
+          captureTimerRef.current = null;
+          resolve();
+        }, LAYOUT_SETTLE_DELAY_MS);
+      });
+
+      if (!isMountedRef.current || !viewShotRef.current?.capture) return;
 
       const snapshotUri = await viewShotRef.current.capture();
 
@@ -38,7 +63,9 @@ export function WatermarkBurner() {
       console.warn('[WatermarkBurner] Gagal melakukan snapshot foto:', error);
       job.reject(new Error('Gagal mencetak watermark. Silakan ambil ulang foto.'));
     } finally {
-      setJob(null);
+      if (isMountedRef.current) {
+        setJob(null);
+      }
     }
   };
 
@@ -70,7 +97,7 @@ export function WatermarkBurner() {
           }}
           onError={() => {
             job.reject(new Error('Foto tidak dapat dibaca untuk diberi watermark.'));
-            setJob(null);
+            if (isMountedRef.current) setJob(null);
           }}
         />
 

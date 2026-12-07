@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BehaviorSubject, Observable, Subject, combineLatest, of } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, map, startWith, switchMap, tap } from 'rxjs/operators';
+import {
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  map,
+  startWith,
+  switchMap,
+  tap,
+} from 'rxjs/operators';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useLocationTracking } from '@/hooks/useLocationTracking';
@@ -61,13 +69,15 @@ function remoteSearch(query: string): Observable<QueryMatch> {
 }
 
 /**
- * Penapisan laporan reaktif berbasis RxJS (Orang 2 — Minggu 3).
+ * Penapisan laporan reaktif berbasis RxJS (Orang 2 — Minggu 3 & 4).
  *
  * query$ → debounceTime(300) → distinctUntilChanged() → switchMap(pencarian Supabase,
  * fallback lokal bila offline/gagal) → combineLatest dengan snapshot store (kategori,
  * status, maxDistanceKm, laporan realtime) → results.
  *
- * Cleanup: subscription di-unsubscribe saat unmount; switchMap membatalkan request lama.
+ * Cleanup (Zero Memory Leak & React StrictMode safe):
+ * - `subscription.unsubscribe()` + `AbortController.abort()` via `switchMap`.
+ * - `query$.complete()` dan `snapshot$.complete()` saat unmount untuk melepas seluruh observer.
  */
 export function useReportFilter(): UseReportFilterResult {
   const { reports, filter, setFilter } = useReportStore(
@@ -75,24 +85,31 @@ export function useReportFilter(): UseReportFilterResult {
   );
   const { location } = useLocationTracking();
 
-  const [query$] = useState(() => new Subject<string>());
-  const [snapshot$] = useState(
-    () => new BehaviorSubject<Snapshot>({ reports, filter, location }),
-  );
   const [initialQuery] = useState(filter.query);
   const [results, setResults] = useState<Report[]>(() =>
     applyReportFilter({ reports, filter, location }, { query: filter.query, remoteIds: null }),
   );
   const [isSearching, setIsSearching] = useState(false);
+
+  const queryRef = useRef<Subject<string> | null>(null);
+  const snapshotRef = useRef<BehaviorSubject<Snapshot> | null>(null);
+  const latestSnapshotRef = useRef<Snapshot>({ reports, filter, location });
   // Query terakhir yang lolos distinctUntilChanged — untuk menentukan perlu spinner atau tidak.
   const lastQueryRef = useRef(initialQuery);
 
   // Dorong perubahan store/lokasi ke stream (filter non-teks diterapkan tanpa debounce).
   useEffect(() => {
-    snapshot$.next({ reports, filter, location });
-  }, [snapshot$, reports, filter, location]);
+    const nextSnapshot: Snapshot = { reports, filter, location };
+    latestSnapshotRef.current = nextSnapshot;
+    snapshotRef.current?.next(nextSnapshot);
+  }, [reports, filter, location]);
 
   useEffect(() => {
+    const query$ = new Subject<string>();
+    const snapshot$ = new BehaviorSubject<Snapshot>(latestSnapshotRef.current);
+    queryRef.current = query$;
+    snapshotRef.current = snapshot$;
+
     const match$ = query$.pipe(
       debounceTime(300),
       startWith(initialQuery),
@@ -117,17 +134,20 @@ export function useReportFilter(): UseReportFilterResult {
         setIsSearching(false);
       });
 
-    return () => subscription.unsubscribe();
-  }, [query$, snapshot$, initialQuery, setFilter]);
+    return () => {
+      subscription.unsubscribe();
+      query$.complete();
+      snapshot$.complete();
+      if (queryRef.current === query$) queryRef.current = null;
+      if (snapshotRef.current === snapshot$) snapshotRef.current = null;
+    };
+  }, [initialQuery, setFilter]);
 
-  const setQuery = useCallback(
-    (q: string) => {
-      // Bila kembali ke query yang sama, distinctUntilChanged tidak akan emit → jangan spinner.
-      setIsSearching(q !== lastQueryRef.current);
-      query$.next(q);
-    },
-    [query$],
-  );
+  const setQuery = useCallback((q: string) => {
+    // Bila kembali ke query yang sama, distinctUntilChanged tidak akan emit → jangan spinner.
+    setIsSearching(q !== lastQueryRef.current);
+    queryRef.current?.next(q);
+  }, []);
 
   return { results, isSearching, setQuery };
 }
